@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { X, Mail, Send, CheckCircle2 } from 'lucide-react'
 import { submitInquiry } from '@/app/inquiries/actions'
+import { track } from './usage'
 
 type Props = {
   productId: string
@@ -19,7 +20,7 @@ export default function InquiryForm({ productId, productName }: Props) {
     setError(null)
     startTransition(async () => {
       const res = await submitInquiry(formData)
-      if (res.ok) setDone(true)
+      if (res.ok) { setDone(true); track('request_pricing_sent') }
       else setError(res.error ?? 'Something went wrong.')
     })
   }
@@ -34,7 +35,7 @@ export default function InquiryForm({ productId, productName }: Props) {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => { setOpen(true); track('request_pricing_open') }}
         className="flex items-center justify-center gap-2 bg-orange-600 hover:bg-orange-700 text-white font-semibold px-6 py-3 rounded-xl transition-colors text-sm"
       >
         <Mail size={16} /> Request Pricing

@@ -4,6 +4,7 @@ import Image from 'next/image'
 import type { Product, Category } from '@/lib/types'
 import { Flame, Mail, Phone, ChevronRight } from 'lucide-react'
 import type { Metadata } from 'next'
+import UsageCounter from '@/components/UsageCounter'
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, SITE_ADDRESS, SITE_ADDRESS_LINE, jsonLd } from '@/lib/site'
 
 export const revalidate = 60
@@ -81,6 +82,7 @@ export default async function CatalogPage({
 
   return (
     <div className="min-h-screen bg-stone-50">
+      <UsageCounter key={category ?? 'all'} feature={category ? 'category_filter' : 'home'} />
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(structuredData)} />
       {/* Nav */}
       <header className="bg-gray-900 text-white sticky top-0 z-50 shadow-lg">

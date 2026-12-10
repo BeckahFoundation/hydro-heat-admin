@@ -2,6 +2,10 @@ import AdminLayout from '@/components/AdminLayout'
 import { createClient } from '@/lib/supabase/server'
 import { Package, ShoppingCart, DollarSign, AlertTriangle } from 'lucide-react'
 import Link from 'next/link'
+import type { Metadata } from 'next'
+import UsagePanel from '@/components/UsagePanel'
+
+export const metadata: Metadata = { robots: { index: false, follow: false } }
 
 async function getStats() {
   const supabase = await createClient()
@@ -90,6 +94,7 @@ export default async function DashboardPage() {
             </div>
           )}
         </div>
+        <UsagePanel />
       </div>
     </AdminLayout>
   )

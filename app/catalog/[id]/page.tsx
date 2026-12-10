@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { Flame, ArrowLeft, Phone, Tag, Package } from 'lucide-react'
 import ProductGallery from '@/components/ProductGallery'
 import InquiryForm from '@/components/InquiryForm'
+import UsageCounter from '@/components/UsageCounter'
 import { cache } from 'react'
 import type { Metadata } from 'next'
 import { SITE_URL, SITE_NAME, SITE_ADDRESS_LINE, jsonLd } from '@/lib/site'
@@ -96,6 +97,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div className="min-h-screen bg-stone-50">
+      <UsageCounter feature="product" />
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(structuredData)} />
       <header className="bg-gray-900 text-white sticky top-0 z-50 shadow-lg">
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
