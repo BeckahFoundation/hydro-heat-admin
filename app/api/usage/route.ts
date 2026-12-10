@@ -3,7 +3,18 @@ import { USAGE_FEATURES } from '@/lib/usage'
 
 // Anonymous daily usage ping. Numbers only: nothing personal is read, logged or stored
 // (no cookie, id, IP or email). Body ≤ 2 KB. Answers 204; never retried on 400.
+// Only our own pages may send counts (blocks drive-by inflation from other sites/scripts).
+function allowedOrigin(origin: string | null) {
+  if (!origin) return false
+  try {
+    const h = new URL(origin).hostname
+    return h === 'hydroheatco.com' || h === 'www.hydroheatco.com' || h === 'localhost' ||
+      (h.startsWith('rayyanco-admin-') && h.endsWith('.vercel.app'))
+  } catch { return false }
+}
+
 export async function POST(req: Request) {
+  if (!allowedOrigin(req.headers.get('origin'))) return new Response(null, { status: 403 })
   const raw = await req.text()
   if (raw.length > 2048) return new Response(null, { status: 400 })
   let body: { day?: unknown; features?: unknown; newFeatures?: unknown; late?: unknown }

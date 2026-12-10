@@ -3,7 +3,7 @@
 import type { UsageFeature } from '@/lib/usage'
 
 // Anonymous usage counts kept in this browser only (localStorage, no cookie, no id).
-// One ping per browser per day, sent when the page is hidden; any extra opens that day
+// One ping per browser per day, sent when the page is hidden (fetch keepalive, no cookies); any extra opens that day
 // go once more as a "late" part on a later day. Unsent days are kept for 30 days.
 const KEY = 'hh_usage_v1'
 type Day = { c: Record<string, number>; s?: Record<string, number>; late?: boolean }
@@ -24,12 +24,16 @@ function prune(s: Store) {
   for (const d of Object.keys(s)) if (d < cutoff) delete s[d]
 }
 
+// Resolves true when the server accepted (2xx) or rejected for good (400/403: never retry).
+// 429/5xx/network errors resolve false, so the day stays unsent and is retried next time.
 function post(payload: object): Promise<boolean> {
-  const body = JSON.stringify(payload)
-  if (typeof navigator !== 'undefined' && navigator.sendBeacon) {
-    return Promise.resolve(navigator.sendBeacon('/api/usage', new Blob([body], { type: 'text/plain' })))
-  }
-  return fetch('/api/usage', { method: 'POST', body, keepalive: true }).then(r => r.ok).catch(() => false)
+  return fetch('/api/usage', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    headers: { 'Content-Type': 'text/plain' },
+    keepalive: true,
+    credentials: 'omit',
+  }).then(r => r.ok || r.status === 400 || r.status === 403).catch(() => false)
 }
 
 export function track(feature: UsageFeature) {
@@ -39,26 +43,39 @@ export function track(feature: UsageFeature) {
   save(s)
 }
 
+let inFlight = false
+
 // Send today's first ping (once), and one late part for any earlier day that grew after its ping.
+// A day is marked sent only after the server accepts it; failures are retried on a later flush.
 export function flush(includeToday = false) {
+  if (inFlight) return
   const s = load()
   prune(s)
+  save(s)
   const t = today()
+  const jobs: Promise<void>[] = []
   for (const [day, d] of Object.entries(s)) {
     if (!d.s) {
       if (day > t || (day === t && !includeToday)) continue
-      d.s = { ...d.c }
-      post({ day, features: d.c })
+      const snap = { ...d.c }
+      jobs.push(post({ day, features: snap }).then(ok => {
+        if (!ok) return
+        const cur = load(); if (cur[day]) { cur[day].s = snap; save(cur) }
+      }))
     } else if (day < t && !d.late) {
+      const sent = d.s
       const extra: Record<string, number> = {}
       const fresh: string[] = []
       for (const [k, v] of Object.entries(d.c)) {
-        const diff = v - (d.s[k] ?? 0)
-        if (diff > 0) { extra[k] = diff; if (!d.s[k]) fresh.push(k) }
+        const diff = v - (sent[k] ?? 0)
+        if (diff > 0) { extra[k] = diff; if (!sent[k]) fresh.push(k) }
       }
-      d.late = true
-      if (Object.keys(extra).length) post({ day, features: extra, newFeatures: fresh, late: true })
+      const markLate = () => { const cur = load(); if (cur[day]) { cur[day].late = true; save(cur) } }
+      if (!Object.keys(extra).length) { markLate(); continue }
+      jobs.push(post({ day, features: extra, newFeatures: fresh, late: true }).then(ok => { if (ok) markLate() }))
     }
   }
-  save(s)
+  if (!jobs.length) return
+  inFlight = true
+  Promise.all(jobs).finally(() => { inFlight = false })
 }
